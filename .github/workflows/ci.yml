@@ -1,0 +1,42 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --prefix backend --omit=dev --ignore-scripts --no-audit
+      - run: node --check backend/index.js
+      - run: node -e "require('node:assert/strict').equal(require('./backend/package.json').scripts.start, 'node index.js')"
+      - run: npm install --prefix "$RUNNER_TEMP/parser" --ignore-scripts --no-audit --no-fund @babel/parser@7.28.5
+      - name: Check tracked JavaScript and TypeScript without starting the app
+        run: |
+          node <<'JS'
+          const parser = require(process.env.RUNNER_TEMP + '/parser/node_modules/@babel/parser');
+          const fs = require('node:fs');
+          const files = require('node:child_process').execFileSync('git', ['ls-files','-z'],{encoding:'utf8',maxBuffer:16777216}).split('\0')
+            .filter(p => /\.[jt]sx?$/.test(p) && !/(^|\/)(node_modules|dist|build|vendor|android|ios|public)\//.test(p));
+          if (!files.length) throw Error('No source files');
+          for (const path of files) {
+            const plugins = ['decorators-legacy'];
+            if (!path.endsWith('.ts')) plugins.push('jsx');
+            plugins.push(/\.tsx?$/.test(path) ? ['typescript',{dts:path.endsWith('.d.ts')}] : 'flow');
+            parser.parse(fs.readFileSync(path,'utf8'),{sourceType:'unambiguous',sourceFilename:path,plugins});
+          }
+          console.log('Parsed',files.length,'files');
+          JS
