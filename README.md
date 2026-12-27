@@ -15,3 +15,8 @@ When app is closed:
 - [ ] if player is game creator, what should happen?
 # react-socket-quiz-multiplayer
 # react-socket-quiz-multiplayer
+
+
+## Backend
+
+From `backend/`, run `npm ci` and `npm start`. Production uses Node directly and supports `npm ci --omit=dev`. Use `npm run dev` for automatic restarts. The CI syntax checks do not connect to the external quiz service.
